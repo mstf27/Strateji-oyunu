@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Strateji - Bölge Yönetimi</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #101820;
+    color: #fff;
+}
+
+header {
+    background: #182633;
+    padding: 15px;
+    text-align: center;
+    border-bottom: 2px solid #33495c;
+}
+
+h1 {
+    margin: 0;
+}
+
+#resources {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px;
+    background: #0b1218;
+}
+
+.resource {
+    background: #1f3343;
+    padding: 10px 15px;
+    border-radius: 8px;
+}
+
+main {
+    display: flex;
+    gap: 20px;
+    padding: 20px;
+    max-width: 1200px;
+    margin: auto;
+}
+
+#map {
+    flex: 2;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    background: #243b4a;
+    padding: 10px;
+    border-radius: 12px;
+}
+
+.region {
+    min-height: 120px;
+    padding: 10px;
+    border-radius: 8px;
+    background: #355b68;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.region:hover {
+    transform: scale(1.03);
+}
+
+.region.selected {
+    outline: 3px solid #f2c14e;
+}
+
+.panel {
+    flex: 1;
+    background: #182633;
+    padding: 20px;
+    border-radius: 12px;
+}
+
+button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 8px;
+    background: #f2c14e;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:hover {
+    opacity: 0.85;
+}
+
+.log {
+    margin-top: 15px;
+    background: #0b1218;
+    padding: 10px;
+    border-radius: 8px;
+    max-height: 180px;
+    overflow-y: auto;
+    font-size: 14px;
+}
+
+@media (max-width: 800px) {
+    main {
+        flex-direction: column;
+    }
+
+    #map {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>⚔️ STRATEJİ</h1>
+    <p>Bir devlet kur. Kaynaklarını yönet. Geleceğini şekillendir.</p>
+</header>
+
+<section id="resources">
+    <div class="resource">💰 Altın: <span id="gold">1000</span></div>
+    <div class="resource">🌾 Gıda: <span id="food">500</span></div>
+    <div class="resource">⚡ Enerji: <span id="energy">300</span></div>
+    <div class="resource">👥 Nüfus: <span id="population">1000</span></div>
+    <div class="resource">📅 Tur: <span id="turn">1</span></div>
+</section>
+
+<main>
+
+    <section id="map"></section>
+
+    <section class="panel">
+        <h2 id="regionTitle">Bölge Seç</h2>
+
+        <p id="regionInfo">
+            Haritadaki bir bölgeye tıklayarak yönetmeye başlayabilirsin.
+        </p>
+
+        <button onclick="buildFarm()">🌾 Çiftlik Kur - 100 Altın</button>
+        <button onclick="buildPower()">⚡ Enerji Tesisi - 150 Altın</button>
+        <button onclick="developCity()">🏙️ Şehri Geliştir - 250 Altın</button>
+        <button onclick="nextTurn()">⏳ Sonraki Tura Geç</button>
+
+        <div class="log" id="log">
+            <strong>Oyun Günlüğü</strong>
+        </div>
+    </section>
+
+</main>
+
+<script>
+
+let game = {
+    gold: 1000,
+    food: 500,
+    energy: 300,
+    population: 1000,
+    turn: 1,
+    selectedRegion: null
+};
+
+const regions = [
+    { name: "Kuzey Vadisi", level: 1, farm: 0, power: 0 },
+    { name: "Gümüş Ovası", level: 1, farm: 0, power: 0 },
+    { name: "Kızıl Geçit", level: 1, farm: 0, power: 0 },
+    { name: "Sis Ormanı", level: 1, farm: 0, power: 0 },
+    { name: "Doğu Limanı", level: 1, farm: 0, power: 0 },
+    { name: "Taşkent", level: 1, farm: 0, power: 0 },
+    { name: "Güneş Çölü", level: 1, farm: 0, power: 0 },
+    { name: "Batı Sınırı", level: 1, farm: 0, power: 0 }
+];
+
+function createMap() {
+
+    const map = document.getElementById("map");
+    map.innerHTML = "";
+
+    regions.forEach((region, index) => {
+
+        const div = document.createElement("div");
+
+        div.className = "region";
+
+        div.innerHTML = `
+            <strong>${region.name}</strong>
+            <br>
+            Seviye: ${region.level}
+            <br>
+            🌾 Çiftlik: ${region.farm}
+            <br>
+            ⚡ Enerji: ${region.power}
+        `;
+
+        div.onclick = () => selectRegion(index);
+
+        map.appendChild(div);
+    });
+}
+
+function selectRegion(index) {
+
+    game.selectedRegion = index;
+
+    const region = regions[index];
+
+    document.getElementById("regionTitle").innerText = region.name;
+
+    document.getElementById("regionInfo").innerHTML = `
+        Bölge seviyesi: <strong>${region.level}</strong><br>
+        Çiftlik sayısı: <strong>${region.farm}</strong><br>
+        Enerji tesisi: <strong>${region.power}</strong>
+    `;
+
+    log(`${region.name} yönetim bölgesi olarak seçildi.`);
+
+    createMap();
+}
+
+function buildFarm() {
+
+    if (game.selectedRegion === null) {
+        alert("Önce bir bölge seçmelisin.");
+        return;
+    }
+
+    if (game.gold < 100) {
+        alert("Yeterli altın yok.");
+        return;
+    }
+
+    game.gold -= 100;
+
+    regions[game.selectedRegion].farm++;
+
+    log("Yeni bir çiftlik inşa edildi.");
+
+    update();
+}
+
+function buildPower() {
+
+    if (game.selectedRegion === null) {
+        alert("Önce bir bölge seçmelisin.");
+        return;
+    }
+
+    if (game.gold < 150) {
+        alert("Yeterli altın yok.");
+        return;
+    }
+
+    game.gold -= 150;
+
+    regions[game.selectedRegion].power++;
+
+    log("Yeni enerji tesisi kuruldu.");
+
+    update();
+}
+
+function developCity() {
+
+    if (game.selectedRegion === null) {
+        alert("Önce bir bölge seçmelisin.");
+        return;
+    }
+
+    if (game.gold < 250) {
+        alert("Yeterli altın yok.");
+        return;
+    }
+
+    game.gold -= 250;
+
+    regions[game.selectedRegion].level++;
+
+    game.population += 100;
+
+    log("Şehir geliştirildi. Nüfus arttı.");
+
+    update();
+}
+
+function nextTurn() {
+
+    game.turn++;
+
+    let totalFarms = regions.reduce((sum, r) => sum + r.farm, 0);
+    let totalPower = regions.reduce((sum, r) => sum + r.power, 0);
+
+    game.food += 50 + totalFarms * 30;
+    game.energy += 20 + totalPower * 25;
+    game.gold += 100;
+
+    game.population += 10;
+
+    log(`Tur ${game.turn} başladı. Ekonomi gelişti.`);
+
+    update();
+}
+
+function log(message) {
+
+    const logBox = document.getElementById("log");
+
+    logBox.innerHTML += `<p>• ${message}</p>`;
+
+    logBox.scrollTop = logBox.scrollHeight;
+}
+
+function update() {
+
+    document.getElementById("gold").innerText = game.gold;
+    document.getElementById("food").innerText = game.food;
+    document.getElementById("energy").innerText = game.energy;
+    document.getElementById("population").innerText = game.population;
+    document.getElementById("turn").innerText = game.turn;
+
+    createMap();
+}
+
+createMap();
+
+</script>
+
+</body>
+</html>
